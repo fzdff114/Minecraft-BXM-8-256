@@ -74,7 +74,7 @@ jobs:
           total=apk.stat().st_size
           if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard sizes do not match APK")
           digest=hashlib.sha256(apk.read_bytes()).hexdigest()
-          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":"Minecraft_1.21.5.115731_Offline.apk","totalSize":total,"sha256":digest,"partSize":part_size,"parts":parts}
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":"Minecraft_1.21.5.115731_Offline_V2.apk","totalSize":total,"sha256":digest,"partSize":part_size,"parts":parts}
           (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
           (out/"SHA256SUMS.txt").write_text(digest+"  "+manifest["fileName"]+"\n"+"".join(p["sha256"]+"  "+p["file"]+"\n" for p in parts))
           print("APK_SIZE",total); print("APK_SHA256",digest); print("PARTS",len(parts))
