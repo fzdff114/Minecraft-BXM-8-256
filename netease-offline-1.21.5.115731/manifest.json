@@ -1,73 +1,72 @@
 {
   "schemaVersion": 1,
-  "status": "pending_upload",
+  "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
   "fileName": "Minecraft_1.21.5.115731_Offline_V2.apk",
-  "totalSize": 680709842,
-  "sha256": "057c559d66cd773e89455cefff9775fffcb18890c239705caaee9ebaf930dc96",
+  "totalSize": 679694976,
+  "sha256": "3e5b97b378003680a4bfbbdb12ca04b1750ff6149eab77ea47ac1086c0bc5049",
   "partSize": 75000000,
   "parts": [
     {
       "file": "part-00.bin",
       "size": 75000000,
-      "sha256": "17cec8c00397d196317931ea1b66c381042dd46b01a93b02915ea2a4df9a3791",
+      "sha256": "73de9b9e2325452f03812f9b2a3a8b4ae5008ed9ae30d886ea13949e7f5b1e31",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-00.bin"
     },
     {
       "file": "part-01.bin",
       "size": 75000000,
-      "sha256": "f0c7e6fb6518dc8210327696302b9e1307ebb4a59c998f755534c5dc9e1bce3f",
+      "sha256": "75cfc46fb9f543b8304a2442becfedaae6b32485b301ee4ecb92d8a44276b8e3",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-01.bin"
     },
     {
       "file": "part-02.bin",
       "size": 75000000,
-      "sha256": "0f27b3a1a81a1a2b491efe144be6bb477ca2b4989059d3509d19bdd075c052b1",
+      "sha256": "7c77b224556962b332d5208bd722dc951278c47f59693ef364c48ee17cbaf215",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-02.bin"
     },
     {
       "file": "part-03.bin",
       "size": 75000000,
-      "sha256": "c645efdc790eed44e3cc028e5e2f3ebaa1f1cf45f40875cca793aa11f39426ba",
+      "sha256": "50317c009ccac4f62808fe37bdd3e1b20d03c7fa9ce78120e6f537196864539a",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-03.bin"
     },
     {
       "file": "part-04.bin",
       "size": 75000000,
-      "sha256": "fb8d9aeefd14c56d348779072f23a1b505ae8c74463968856ba1770e91416fb6",
+      "sha256": "09395e276c7e1562f7a11e1d74da68dd5d40c79be802b7c836542eb3789b944e",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-04.bin"
     },
     {
       "file": "part-05.bin",
       "size": 75000000,
-      "sha256": "2214dd950da201fdc150a8d248868628178b1bc22f109936870739c684d7175c",
+      "sha256": "2d741188fa8fa1d8b46211c287823650ba0ea32733ab9e857ac191ad64c6dad2",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-05.bin"
     },
     {
       "file": "part-06.bin",
       "size": 75000000,
-      "sha256": "45dbd9b70e04e44f53fc0209d2bd5d45ec6bd2b4e483dd56c654562d3f4143c6",
+      "sha256": "2f28b4ef99b767b8ecbafabe26f96563a6ea5ecdd0ef1745e74bdd0f0d6646dc",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-06.bin"
     },
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "a1e24d64a9ed89d8d9e11619bf2a20aeb4dc5dc94be7dbf448f8327dccd67785",
+      "sha256": "fcb3156e45fe1eca79273d610579f7f320a89ff909a4581fb29415ecb89c500a",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "ab37a65778099e57b7fc74bdc8aceb99e27862f097cd6867bf8b7af51d3ed9d9",
+      "sha256": "381d2ed34aa7ea7d8895e78aafd86d67fa2f1959c7ebc621e84bcae2bb3172fd",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
-      "size": 5709842,
-      "sha256": "0b960f893664a897ae85d3f0d29059578f3911e7eaa6b76453ee1e10aa62a311",
+      "size": 4694976,
+      "sha256": "0c96b7e0ccc1cdb5adb35fc7f2dfb815801a026356c21a19667e0912edc244bc",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ],
-  "note": "Binary shard uploads are pending. Change status to ready only after all 10 files are present and their SHA-256 values match."
+  ]
 }
