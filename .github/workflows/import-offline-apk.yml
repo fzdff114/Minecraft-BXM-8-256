@@ -87,4 +87,6 @@ jobs:
           git add netease-offline-1.21.5.115731/
           git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
           git commit -m "Publish verified Minecraft offline APK shards"
+          git fetch origin main
+          git rebase origin/main
           git push origin HEAD:main
