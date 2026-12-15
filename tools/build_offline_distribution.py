@@ -232,6 +232,85 @@ def verify_uc_loader_apk(apk_bytes):
     return True
 
 
+
+def patch_rn_login_version_gate(bundle):
+    if not bundle.startswith(b"var __DEV__"):
+        raise ValueError("unexpected React Native bundle header")
+    text = bundle.decode("utf-8")
+    starts = [m.start() for m in re.finditer(r"__d\\(", text)]
+    target_start = None
+    target_end = None
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(text)
+        segment = text[start:end]
+        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+            if target_start is not None:
+                raise ValueError("duplicate React Native login failure module 924")
+            target_start, target_end = start, end
+    if target_start is None:
+        raise ValueError("React Native login failure module 924 was not found")
+
+    segment = text[target_start:target_end]
+    marker = (
+        "case 25:if(this.setState({enableOffLine:o}),"
+        "e!==E.default.REQ_SERVER_LIST||!o||-1===t){i.next=28;break}"
+    )
+    insert = (
+        "case 25:"
+        "var versionGateText=[r,a,n&&typeof n==='object'?JSON.stringify(n):n].join(' ');"
+        "if(/\\u5ba2\\u6237\\u7aef\\u7248\\u672c\\u8fc7\\u4f4e|\\u8bf7\\u5347\\u7ea7\\u5ba2\\u6237\\u7aef/.test(versionGateText)){"
+        "this.setState({enableOffLine:!0});"
+        "L();"
+        "(0,T.resetRouter)({routeName:'Home'});"
+        "return i.abrupt('return')"
+        "}"
+        "if(this.setState({enableOffLine:o}),"
+        "e!==E.default.REQ_SERVER_LIST||!o||-1===t){i.next=28;break}"
+    )
+    if segment.count(marker) != 1:
+        raise ValueError("login version-gate insertion point is not unique")
+    segment = segment.replace(marker, insert, 1)
+    required = [
+        "var versionGateText=[r,a,n&&typeof n==='object'?JSON.stringify(n):n].join(' ')",
+        "L();",
+        "(0,T.resetRouter)({routeName:'Home'});",
+        r"/\\u5ba2\\u6237\\u7aef\\u7248\\u672c\\u8fc7\\u4f4e|\\u8bf7\\u5347\\u7ea7\\u5ba2\\u6237\\u7aef/",
+    ]
+    if not all(part in segment for part in required):
+        raise ValueError("React Native offline fallback patch did not verify")
+    patched = (text[:target_start] + segment + text[target_end:]).encode("utf-8")
+
+    # Parse module 924 again and check that the specific fallback occurs once.
+    check = patched.decode("utf-8")
+    positions = [m.start() for m in re.finditer(r"__d\\(", check)]
+    matches = 0
+    for index, start in enumerate(positions):
+        end = positions[index + 1] if index + 1 < len(positions) else len(check)
+        segment = check[start:end]
+        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+            matches += segment.count("var versionGateText=")
+    if matches != 1:
+        raise ValueError("React Native offline fallback verification failed")
+    print("Patched RN login failure: client-version rejection now enters the existing offline Home route.", flush=True)
+    return patched
+
+
+def verify_rn_login_version_gate(bundle):
+    text = bundle.decode("utf-8")
+    positions = [m.start() for m in re.finditer(r"__d\\(", text)]
+    found = 0
+    for index, start in enumerate(positions):
+        end = positions[index + 1] if index + 1 < len(positions) else len(text)
+        segment = text[start:end]
+        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+            found += segment.count("var versionGateText=")
+            if "L();" not in segment or "(0,T.resetRouter)({routeName:'Home'});" not in segment:
+                raise ValueError("offline fallback route is incomplete")
+    if found != 1:
+        raise ValueError("React Native startup version fallback is missing or duplicated")
+    return True
+
+
 def patch_uc_loader_apk(apk_bytes):
     source = zipfile.ZipFile(io.BytesIO(apk_bytes), "r")
     if "classes.dex" not in source.namelist():
@@ -292,6 +371,8 @@ def rebuild(src, dst):
                     route_changed = True
                 elif info.filename == "assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk":
                     zout.writestr(zi, patch_uc_loader_apk(zin.read(info)))
+                elif info.filename == "assets/rn/index.bundle":
+                    zout.writestr(zi, patch_rn_login_version_gate(zin.read(info)))
                 else:
                     with zin.open(info) as inp, zout.open(zi, "w") as out:
                         shutil.copyfileobj(inp, out, 1024 * 1024)
@@ -303,6 +384,7 @@ def rebuild(src, dst):
     print(f"Removed optional Baidu analytics metadata: {removed}", flush=True)
     print("Cleared UC SDK log-upload route.", flush=True)
     print("UC floating ball disabled by patching FloatWindowView.showOnTopActivity and onEnterHome.", flush=True)
+    print("React Native client-version startup rejection now falls back to the existing offline Home route.", flush=True)
     print("UC SDK account/payment classes remain present; authorization flows are not bypassed.", flush=True)
 
 if __name__ == "__main__":
