@@ -29,39 +29,54 @@ def patch_axml(data):
                 strings.append(value)
         chunks.append((off, typ, size)); off += size
     if off != len(data): raise ValueError("AXML size mismatch")
-    ranges = []
+
+    ranges, removed, internet_count = [], [], 0
     for index, (pos, typ, size) in enumerate(chunks):
         if typ != 0x0102: continue
         name_i = struct.unpack_from("<I", data, pos + 20)[0]
-        if name_i >= len(strings) or strings[name_i] != "uses-permission": continue
+        tag = strings[name_i] if name_i < len(strings) else ""
         attr_start, attr_size, attr_count = struct.unpack_from("<HHH", data, pos + 24)
         base = pos + 16 + attr_start
-        remove = False
+        attrs = {}
         for j in range(attr_count):
             a = base + j * attr_size
             name_idx = struct.unpack_from("<I", data, a + 4)[0]
             raw_idx = struct.unpack_from("<I", data, a + 8)[0]
             vtype, vdata = data[a + 15], struct.unpack_from("<I", data, a + 16)[0]
-            aname = strings[name_idx] if name_idx < len(strings) else None
+            aname = strings[name_idx] if name_idx < len(strings) else ""
             value = strings[raw_idx] if raw_idx != 0xffffffff and raw_idx < len(strings) else (
                 strings[vdata] if vtype == 3 and vdata < len(strings) else None)
-            if aname == "name" and value == "android.permission.INTERNET": remove = True
-        if remove:
+            attrs[aname] = value
+
+        if tag == "uses-permission" and attrs.get("name") == "android.permission.INTERNET":
+            internet_count += 1
+        if tag == "meta-data" and (attrs.get("name") or "").startswith("BaiduMobAd_"):
             if index + 1 >= len(chunks) or chunks[index + 1][1] != 0x0103:
-                raise ValueError("permission end element missing")
+                raise ValueError("Baidu metadata end element missing")
             end = chunks[index + 1]
+            end_name_i = struct.unpack_from("<I", data, end[0] + 20)[0]
+            if end_name_i >= len(strings) or strings[end_name_i] != "meta-data":
+                raise ValueError("Baidu metadata end element mismatch")
             ranges.append((pos, end[0] + end[2]))
-    if not ranges: raise ValueError("INTERNET permission not found")
+            removed.append(attrs["name"])
+
+    if internet_count < 1:
+        raise ValueError("INTERNET permission missing; refusing to build compatibility repair")
+    if not ranges:
+        raise ValueError("No Baidu analytics metadata found; refusing an unverified patch")
     out, cursor = bytearray(), 0
     for a, b in ranges:
         out.extend(data[cursor:a]); cursor = b
-    out.extend(data[cursor:]); struct.pack_into("<I", out, 4, len(out))
-    return bytes(out), len(ranges)
+    out.extend(data[cursor:])
+    struct.pack_into("<I", out, 4, len(out))
+    return bytes(out), len(removed), internet_count
 
 def rebuild(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists(): dst.unlink()
     removed = 0
+    internet_count = 0
+    route_changed = False
     with zipfile.ZipFile(src, "r") as zin:
         infos = zin.infolist()
         with zipfile.ZipFile(dst, "w", allowZip64=True) as zout:
@@ -75,13 +90,22 @@ def rebuild(src, dst):
                 zi.internal_attr, zi.external_attr, zi.create_system = info.internal_attr, info.external_attr, info.create_system
                 zi._compresslevel = 6
                 if info.filename == "AndroidManifest.xml":
-                    data, count = patch_axml(zin.read(info)); removed += count; zout.writestr(zi, data)
+                    data, count, internet_count = patch_axml(zin.read(info)); removed += count; zout.writestr(zi, data)
+                elif info.filename == "assets/ucgamesdk/config/route.json":
+                    route = json.loads(zin.read(info).decode("utf-8"))
+                    route["route"] = []
+                    zout.writestr(zi, json.dumps(route, separators=(",", ":")).encode("utf-8"))
+                    route_changed = True
                 else:
                     with zin.open(info) as inp, zout.open(zi, "w") as out:
                         shutil.copyfileobj(inp, out, 1024 * 1024)
                 if i % 2000 == 0 or i == len(infos): print(f"copied {i}/{len(infos)} entries", flush=True)
-    if removed < 1: raise RuntimeError("permission removal was not confirmed")
-    print(f"Removed INTERNET permission declarations: {removed}", flush=True)
+    if removed < 1: raise RuntimeError("Baidu analytics metadata removal was not confirmed")
+    if internet_count < 1: raise RuntimeError("INTERNET permission was not preserved")
+    if not route_changed: raise RuntimeError("UC SDK route config was not found")
+    print(f"Preserved INTERNET permission declarations: {internet_count}", flush=True)
+    print(f"Removed optional Baidu analytics metadata: {removed}", flush=True)
+    print("Cleared UC SDK log-upload route; UC login/payment components remain intact.", flush=True)
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
