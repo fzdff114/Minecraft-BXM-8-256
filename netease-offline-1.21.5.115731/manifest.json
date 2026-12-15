@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "status": "pending_upload",
+  "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
   "fileName": "Minecraft_1.21.5.115731_Compat_Repair_V2.apk",
   "totalSize": 679690880,
-  "sha256": "e5273fc726aaf696f6c7ae5ed24262cafcdd098e4da8c25d0aeafc969a9d9e6e",
+  "sha256": "6fb32d3fbe391a1e580e71ebd685b6694ad6cb5dbb87d9157b23aeb0a02fbd97",
   "partSize": 75000000,
   "parts": [
     {
@@ -59,15 +59,14 @@
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "b03b55ac6f69a04e9205b0a6783e2225c5c6a81fe2ad5cf12b2b15b3eabe4e04",
+      "sha256": "86351a836f16e61317f2f3e02801942f4ea591492b42c83a680a08585e7e4188",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
       "size": 4690880,
-      "sha256": "8029d5260d575e6bc4f862efa21e932e71efa8e2b0236a24f2dfe9c6f5ce624e",
+      "sha256": "aaaeef7652495c9e0f4a515f92ec3763cdf0151ee56f50ef907472bb40d2ba4a",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ],
-  "releaseNotes": "V2 specifically disables the embedded UC Game SDK FloatWindowView home-entry and top-activity display methods. Baidu analytics metadata and UC log-upload route remain disabled. Account/payment authorization modules are retained. Real-device verification is still required."
+  ]
 }
