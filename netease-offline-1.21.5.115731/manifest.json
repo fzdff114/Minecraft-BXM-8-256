@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "status": "ready",
+  "status": "pending_upload",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Compat_Repair.apk",
+  "fileName": "Minecraft_1.21.5.115731_Compat_Repair_V2.apk",
   "totalSize": 679690880,
   "sha256": "e5273fc726aaf696f6c7ae5ed24262cafcdd098e4da8c25d0aeafc969a9d9e6e",
   "partSize": 75000000,
@@ -68,5 +68,6 @@
       "sha256": "8029d5260d575e6bc4f862efa21e932e71efa8e2b0236a24f2dfe9c6f5ce624e",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ]
+  ],
+  "releaseNotes": "V2 specifically disables the embedded UC Game SDK FloatWindowView home-entry and top-activity display methods. Baidu analytics metadata and UC log-upload route remain disabled. Account/payment authorization modules are retained. Real-device verification is still required."
 }
