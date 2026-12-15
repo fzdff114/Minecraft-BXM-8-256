@@ -3,9 +3,10 @@
   "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Offline_Menu_Repair_V3.apk",
-  "totalSize": 679690880,
-  "sha256": "b3401ffc5c08a4ae02fb1cc89306d8826e45346d5adaaa7af2e7295fa5e1917a",
+  "fileName": "Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk",
+  "totalSize": 679690882,
+  "sha256": "5d0569c3b7298d6da1315051f40ac8a5bb61831f4951d2ce15514713475eb256",
+  "publishedRevision": "splash-v4-49552569015",
   "partSize": 75000000,
   "parts": [
     {
@@ -53,19 +54,19 @@
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "bb3f1570c6c7417157da00429775838ea084fcd0ef5de50fe36807844b3bd130",
+      "sha256": "a2d48e9f6b4a55a66b760ef19852087f8a3d86adb313934901675e4b6781ceba",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "643deb561c02231e361d1c74370e7ea8c96c2a7352afcc4d9499205ec2ee91e7",
+      "sha256": "352cf3f9a8d3d4cebf978e5b88b358ebbeab4c115b7456ee87c07d6e6fe2e5bb",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
-      "size": 4690880,
-      "sha256": "57541f02189ef6fd7164a18e0cba4cdc81bd2808f6abe03e6331bec93bda836d",
+      "size": 4690882,
+      "sha256": "7c096f0be74f7bfd445f786e8c95f6bdd08dd0e7afdfe9eb470182016d23ab05",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
   ]
