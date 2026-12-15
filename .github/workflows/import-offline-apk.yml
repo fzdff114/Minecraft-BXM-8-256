@@ -80,12 +80,14 @@ jobs:
               route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
               if route.get("route") != []:
                   raise SystemExit("UC SDK log-upload route was not disabled")
-              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
-              verify_rn_login_version_gate(z.read("assets/rn/index.bundle"))
               loader_path="assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"
+              rn_bundle_path="assets/rn/index.bundle"
               if loader_path not in names:
                   raise SystemExit("Embedded UC loader APK missing")
+              if rn_bundle_path not in names:
+                  raise SystemExit("React Native main bundle missing")
               verify_uc_loader_apk(z.read(loader_path))
+              verify_rn_login_version_gate(z.read(rn_bundle_path))
           out=pathlib.Path("netease-offline-1.21.5.115731")
           out.mkdir(parents=True,exist_ok=True)
           for p in out.glob("part-*.bin"): p.unlink()
