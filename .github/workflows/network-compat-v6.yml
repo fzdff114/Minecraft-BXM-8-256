@@ -1,0 +1,183 @@
+name: Publish Minecraft network compatibility repair V6
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/network-compat-v6.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: minecraft-network-v6-publish
+  cancel-in-progress: false
+
+jobs:
+  patch-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify the published V5 APK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          root=pathlib.Path("netease-offline-1.21.5.115731")
+          m=json.loads((root/"manifest.json").read_text())
+          if m.get("status")!="ready" or "Splash_Click_Repair_V5" not in m.get("fileName",""):
+              raise SystemExit("Expected a published V5 APK manifest")
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_V5_source.apk"
+          h=hashlib.sha256();total=0
+          with out.open("wb") as f:
+              for p in m["parts"]:
+                  b=(root/p["file"]).read_bytes()
+                  if len(b)!=p["size"] or hashlib.sha256(b).hexdigest()!=p["sha256"]:
+                      raise SystemExit("V5 shard mismatch: "+p["file"])
+                  f.write(b);h.update(b);total+=len(b)
+          if total!=m["totalSize"] or h.hexdigest()!=m["sha256"]:
+              raise SystemExit("V5 reassembled APK hash/size mismatch")
+          print("V5_SOURCE_SIZE="+str(total))
+          print("V5_SOURCE_SHA256="+h.hexdigest())
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Restore network login flow and remove explicit UC account-recovery route
+        shell: bash
+        run: |
+          python3 tools/restore_network_remove_uc_route.py \
+            --input "$RUNNER_TEMP/Minecraft_V5_source.apk" \
+            --output "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6_unsigned.apk"
+
+      - name: Align and sign V6
+        shell: bash
+        run: |
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/network-v6.jks" \
+            -storepass "temporary-network-v6" \
+            -keypass "temporary-network-v6" \
+            -alias network-v6 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Minecraft Network Compatibility V6"
+          "$B/zipalign" -f -p 4 \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6_unsigned.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6_aligned.apk"
+          "$B/apksigner" sign \
+            --ks "$RUNNER_TEMP/network-v6.jks" --ks-key-alias network-v6 \
+            --ks-pass pass:temporary-network-v6 --key-pass pass:temporary-network-v6 \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6_aligned.apk"
+          "$B/zipalign" -c -v 4 "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6.apk"
+          "$B/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6.apk"
+
+      - name: Verify restored online flow, network permissions and retained required SDKs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,sys,zipfile,os
+          sys.path.insert(0,"tools")
+          from restore_network_remove_uc_route import patch_bundle
+          from restore_native_splash_click import verify_dex
+          from build_offline_distribution import patch_axml,verify_uc_loader_apk
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Network_Compatibility_V6.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("Corrupt APK entry: "+bad)
+              names=set(z.namelist())
+              required=[
+                  "classes.dex",
+                  "AndroidManifest.xml",
+                  "assets/rn/index.bundle",
+                  "assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk",
+                  "assets/ucgamesdk/config/route.json",
+                  "assets/UCPaySDK/jars/ugpsdk-plugin-loader.apk",
+                  "assets/channel_infos_data"
+              ]
+              missing=[x for x in required if x not in names]
+              if missing: raise SystemExit("Missing required files: "+repr(missing))
+              verify_dex(z.read("classes.dex"))
+              _,_,internet=patch_axml(z.read("AndroidManifest.xml"))
+              if internet<1: raise SystemExit("INTERNET permission missing")
+              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
+              rn=z.read("assets/rn/index.bundle")
+              if patch_bundle(rn)!=rn: raise SystemExit("RN network/channel patch is not idempotent")
+              route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
+              if route.get("route")!=[]: raise SystemExit("UC SDK telemetry route was re-enabled")
+              channel=json.loads(z.read("assets/channel_infos_data"))
+              if "uc_platform" not in json.dumps(channel):
+                  raise SystemExit("UC channel identity unexpectedly changed; refusing spoofed channel")
+          data=apk.read_bytes()
+          print("NATIVE_SPLASH_STEP3=verified")
+          print("UC_FLOAT_WINDOW=disabled")
+          print("UC_TELEMETRY_ROUTE=disabled")
+          print("RN_FORCED_OFFLINE_FALLBACK=removed")
+          print("ACCOUNT_RECOVERY_EXPLICIT_CHANNEL_QUERY=removed")
+          print("INTERNET_PERMISSION=preserved")
+          print("UC_AUTH_AND_PAY_MODULES=retained_for_existing_channel_authorization")
+          print("APK_SIZE="+str(len(data)))
+          print("APK_SHA256="+hashlib.sha256(data).hexdigest())
+          PY
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/aapt" dump permissions "$RUNNER_TEMP/Minecraft_1.21.5.115731_Network_Compatibility_V6.apk" | tee "$RUNNER_TEMP/network-permissions.txt"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/network-permissions.txt"
+          grep -q "android.permission.ACCESS_NETWORK_STATE" "$RUNNER_TEMP/network-permissions.txt"
+          grep -q "android.permission.ACCESS_WIFI_STATE" "$RUNNER_TEMP/network-permissions.txt"
+
+      - name: Split V6 and write ready manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Network_Compatibility_V6.apk"
+          out=pathlib.Path("netease-offline-1.21.5.115731")
+          for old in out.glob("part-*.bin"): old.unlink()
+          parts=[];part_size=75000000
+          with apk.open("rb") as src:
+              i=0
+              while True:
+                  b=src.read(part_size)
+                  if not b: break
+                  name="part-{0:02d}.bin".format(i);(out/name).write_bytes(b)
+                  parts.append({"file":name,"size":len(b),"sha256":hashlib.sha256(b).hexdigest(),"url":"https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/"+name})
+                  i+=1
+          total=apk.stat().st_size;digest=hashlib.sha256(apk.read_bytes()).hexdigest()
+          if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard total mismatch")
+          filename="Minecraft_1.21.5.115731_Network_Compatibility_V6.apk"
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":filename,"totalSize":total,"sha256":digest,"publishedRevision":"network-v6-"+os.environ["GITHUB_RUN_ID"],"partSize":part_size,"parts":parts}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          lines=[digest+"  "+filename]+[p["sha256"]+"  "+p["file"] for p in parts]
+          (out/"SHA256SUMS.txt").write_text("\n".join(lines)+"\n")
+          print("MANIFEST_STATUS=ready")
+          print("APK_FILE="+filename)
+          print("APK_SIZE="+str(total))
+          print("APK_SHA256="+digest)
+          print("PART_COUNT="+str(len(parts)))
+          PY
+
+      - name: Publish V6 shards to GitHub
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add netease-offline-1.21.5.115731/
+          git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
+          git commit -m "Publish Minecraft network compatibility V6 APK shards"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
