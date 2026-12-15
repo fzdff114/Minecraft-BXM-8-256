@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: minecraft-version-network-v7-publish
+  group: minecraft-version-network-v7-sparse-publish
   cancel-in-progress: true
 
 jobs:
