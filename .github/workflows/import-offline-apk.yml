@@ -53,14 +53,17 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import hashlib,json,os,pathlib,zipfile
+          import hashlib,json,os,pathlib,zipfile,sys
+          sys.path.insert(0,"tools")
+          from build_offline_distribution import patch_axml
           apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"mc/Minecraft_1.21.5.115731_Compat_Repair.apk"
           with zipfile.ZipFile(apk) as z:
               bad=z.testzip()
               if bad: raise SystemExit("Corrupt APK entry: "+bad)
               names=set(z.namelist())
               if "AndroidManifest.xml" not in names: raise SystemExit("Manifest missing")
-              if b"android.permission.INTERNET" not in z.read("AndroidManifest.xml"):
+              _, removed_metadata, internet_count = patch_axml(z.read("AndroidManifest.xml"))
+              if internet_count < 1:
                   raise SystemExit("INTERNET permission is missing from the compatibility APK")
               route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
               if route.get("route") != []:
