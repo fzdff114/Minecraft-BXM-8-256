@@ -67,7 +67,7 @@ jobs:
           python3 - <<'PY'
           import hashlib,json,os,pathlib,zipfile,sys
           sys.path.insert(0,"tools")
-          from build_offline_distribution import patch_axml, verify_uc_loader_apk
+          from build_offline_distribution import patch_axml, verify_uc_loader_apk, verify_rn_login_version_gate
           apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"mc/Minecraft_1.21.5.115731_Offline_Menu_Repair_V3.apk"
           with zipfile.ZipFile(apk) as z:
               bad=z.testzip()
@@ -80,6 +80,8 @@ jobs:
               route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
               if route.get("route") != []:
                   raise SystemExit("UC SDK log-upload route was not disabled")
+              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
+              verify_rn_login_version_gate(z.read("assets/rn/index.bundle"))
               loader_path="assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"
               if loader_path not in names:
                   raise SystemExit("Embedded UC loader APK missing")
@@ -103,6 +105,7 @@ jobs:
           (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
           (out/"SHA256SUMS.txt").write_text(digest+"  "+manifest["fileName"]+"\n"+"".join(p["sha256"]+"  "+p["file"]+"\n" for p in parts))
           print("UC_FLOAT_WINDOW_DISABLED", True)
+          print("OFFLINE_VERSION_FALLBACK_VERIFIED", True)
           print("APK_SIZE",total); print("APK_SHA256",digest); print("PARTS",len(parts))
           PY
       - name: Publish shards to public repository
