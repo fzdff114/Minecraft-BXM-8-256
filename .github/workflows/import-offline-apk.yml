@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: hashFiles('.github/offline-source-urls.json') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
