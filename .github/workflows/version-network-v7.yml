@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: minecraft-version-network-v7-publish
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   patch-and-publish:
@@ -22,26 +22,49 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            .github
+            tools
+          sparse-checkout-cone-mode: true
 
-      - name: Reassemble and verify the published V6 APK
+      - name: Download and verify the published V6 APK shards
         shell: bash
         run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v6-parts"
+          MANIFEST_URL="https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/manifest.json?nocache=$GITHUB_RUN_ID"
+          curl --fail --silent --show-error --location --retry 5 "$MANIFEST_URL" -o "$RUNNER_TEMP/v6-manifest.json"
           python3 - <<'PY'
-          import hashlib,json,pathlib,os
-          root=pathlib.Path("netease-offline-1.21.5.115731")
-          m=json.loads((root/"manifest.json").read_text())
+          import json,os,pathlib
+          m=json.loads(pathlib.Path(os.environ["RUNNER_TEMP"]+"/v6-manifest.json").read_text())
           if m.get("status")!="ready" or "Network_Compatibility_V6" not in m.get("fileName",""):
-              raise SystemExit("Expected the published V6 manifest")
-          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_V6_source.apk"
-          h=hashlib.sha256();total=0
-          with out.open("wb") as f:
+              raise SystemExit("Expected published V6 manifest")
+          with open(os.environ["RUNNER_TEMP"]+"/parts.tsv","w") as f:
               for p in m["parts"]:
-                  b=(root/p["file"]).read_bytes()
+                  f.write("\t".join([p["file"],p["url"],str(p["size"]),p["sha256"]])+"\n")
+          print("V6_FILE="+m["fileName"])
+          print("V6_PARTS="+str(len(m["parts"])))
+          print("V6_EXPECTED_SHA256="+m["sha256"])
+          PY
+          while IFS=$'\t' read -r name url size sha; do
+            echo "Downloading $name"
+            curl --fail --silent --show-error --location --retry 5 "$url?nocache=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/v6-parts/$name"
+          done < "$RUNNER_TEMP/parts.tsv"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          temp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          m=json.loads((temp/"v6-manifest.json").read_text())
+          out=temp/"Minecraft_V6_source.apk"
+          total=0;h=hashlib.sha256()
+          with out.open("wb") as dst:
+              for p in m["parts"]:
+                  b=(temp/"v6-parts"/p["file"]).read_bytes()
                   if len(b)!=p["size"] or hashlib.sha256(b).hexdigest()!=p["sha256"]:
-                      raise SystemExit("V6 shard verification failed: "+p["file"])
-                  f.write(b);h.update(b);total+=len(b)
+                      raise SystemExit("V6 shard integrity failure: "+p["file"])
+                  dst.write(b);h.update(b);total+=len(b)
           if total!=m["totalSize"] or h.hexdigest()!=m["sha256"]:
-              raise SystemExit("V6 APK reassembly hash/size mismatch")
+              raise SystemExit("V6 reconstructed APK SHA-256 or size mismatch")
           print("V6_SOURCE_SIZE="+str(total))
           print("V6_SOURCE_SHA256="+h.hexdigest())
           PY
@@ -124,12 +147,11 @@ jobs:
                   raise SystemExit("Original channel metadata unexpectedly changed")
           data=apk.read_bytes()
           print("CLIENT_VERSION_TOO_OLD_FALLBACK=verified")
-          print("NORMAL_VERSION_CHECK_FLOW=retained_for_other_errors")
+          print("NORMAL_ONLINE_LOGIN_AND_RESOURCE_REQUESTS=retained")
           print("NATIVE_SPLASH_STEP3_LOADING=verified")
           print("UC_FLOAT_WINDOW=disabled")
           print("UC_TELEMETRY_ROUTE=disabled")
           print("NETEASE_ACCOUNT_RECOVERY_CHANNEL_QUERY=removed")
-          print("INTERNET_PERMISSION=required")
           print("APK_SIZE="+str(len(data)))
           print("APK_SHA256="+hashlib.sha256(data).hexdigest())
           PY
@@ -146,6 +168,7 @@ jobs:
           import hashlib,json,pathlib,os
           apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Version_Network_Repair_V7.apk"
           out=pathlib.Path("netease-offline-1.21.5.115731")
+          out.mkdir(parents=True,exist_ok=True)
           for old in out.glob("part-*.bin"): old.unlink()
           parts=[];part_size=75000000
           with apk.open("rb") as src:
@@ -180,7 +203,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add netease-offline-1.21.5.115731/
+          git add -f netease-offline-1.21.5.115731/
           git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
           git commit -m "Publish Minecraft version and network compatibility V7 APK shards"
           git fetch origin main
