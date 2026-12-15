@@ -11,7 +11,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: hashFiles('.github/offline-source-urls.json') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -27,6 +26,18 @@ jobs:
           curl --fail --silent --show-error --location "$PART2_URL" -o "$RUNNER_TEMP/mc/source.2"
           cat "$RUNNER_TEMP/mc/source.1" "$RUNNER_TEMP/mc/source.2" > "$RUNNER_TEMP/mc/original.apk"
           test "$(stat -c '%s' "$RUNNER_TEMP/mc/original.apk")" = "680164484"
+
+      - name: Remove consumed temporary source URLs
+        shell: bash
+        run: |
+          if [ -f .github/offline-source-urls.json ]; then
+            rm .github/offline-source-urls.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -u .github/offline-source-urls.json
+            git commit -m "Remove consumed temporary source URLs"
+            git push origin HEAD:main
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
