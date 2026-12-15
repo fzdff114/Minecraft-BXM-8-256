@@ -274,7 +274,7 @@ def patch_rn_login_version_gate(bundle):
         "var versionGateText=[r,a,n&&typeof n==='object'?JSON.stringify(n):n].join(' ')",
         "L();",
         "(0,T.resetRouter)({routeName:'Home'});",
-        r"/\\u5ba2\\u6237\\u7aef\\u7248\\u672c\\u8fc7\\u4f4e|\\u8bf7\\u5347\\u7ea7\\u5ba2\\u6237\\u7aef/",
+        r"/\u5ba2\u6237\u7aef\u7248\u672c\u8fc7\u4f4e|\u8bf7\u5347\u7ea7\u5ba2\u6237\u7aef/",
     ]
     if not all(part in segment for part in required):
         raise ValueError("React Native offline fallback patch did not verify")
