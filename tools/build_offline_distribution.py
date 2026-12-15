@@ -258,7 +258,7 @@ def patch_rn_login_version_gate(bundle):
     insert = (
         "case 25:"
         "var versionGateText=[r,a,n&&typeof n==='object'?JSON.stringify(n):n].join(' ');"
-        "if(/\\u5ba2\\u6237\\u7aef\\u7248\\u672c\\u8fc7\\u4f4e|\\u8bf7\\u5347\\u7ea7\\u5ba2\\u6237\\u7aef/.test(versionGateText)){"
+        "if(c&&/\\u5ba2\\u6237\\u7aef\\u7248\\u672c\\u8fc7\\u4f4e|\\u8bf7\\u5347\\u7ea7\\u5ba2\\u6237\\u7aef/.test(versionGateText)){"
         "this.setState({enableOffLine:!0});"
         "L();"
         "(0,T.resetRouter)({routeName:'Home'});"
