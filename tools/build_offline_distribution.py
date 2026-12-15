@@ -201,6 +201,37 @@ def patch_uc_loader_dex(dex):
     return patched
 
 
+
+def verify_uc_loader_apk(apk_bytes):
+    with zipfile.ZipFile(io.BytesIO(apk_bytes), "r") as inner:
+        bad = inner.testzip()
+        if bad:
+            raise ValueError("embedded UC loader APK has corrupt entry: " + bad)
+        dex = inner.read("classes.dex")
+    targets = [
+        ("Lcn/uc/gamesdk/lib/ui/view/floater/FloatWindowView;", "onEnterHome", "()V"),
+        ("Lcn/uc/gamesdk/lib/ui/view/floater/FloatWindowView;", "showOnTopActivity",
+         "(Landroid/view/WindowManager$LayoutParams;)Z"),
+    ]
+    expected_by_name = {
+        "onEnterHome": [0x000e, 0, 0, 0],
+        "showOnTopActivity": [0x0012, 0x000f] + [0] * 8,
+    }
+    for target in targets:
+        code_off = find_dex_method_code(dex, target)
+        size = struct.unpack_from("<I", dex, code_off + 12)[0]
+        insns_off = code_off + 16
+        actual = [struct.unpack_from("<H", dex, insns_off + j * 2)[0] for j in range(size)]
+        expected = expected_by_name[target[1]]
+        if actual != expected:
+            raise ValueError("UC float-window method is not disabled: " + target[1])
+    if hashlib.sha1(dex[32:]).digest() != dex[12:32]:
+        raise ValueError("UC loader DEX SHA-1 signature mismatch")
+    if zlib.adler32(dex[12:]) & 0xffffffff != struct.unpack_from("<I", dex, 8)[0]:
+        raise ValueError("UC loader DEX Adler-32 checksum mismatch")
+    return True
+
+
 def patch_uc_loader_apk(apk_bytes):
     source = zipfile.ZipFile(io.BytesIO(apk_bytes), "r")
     if "classes.dex" not in source.namelist():
