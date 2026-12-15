@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, json, pathlib, shutil, struct, zipfile
+import argparse, hashlib, io, json, pathlib, shutil, struct, zipfile, zlib
 
 def patch_axml(data):
     if len(data) < 8 or struct.unpack_from("<H", data, 0)[0] != 3:
@@ -70,6 +70,170 @@ def patch_axml(data):
     struct.pack_into("<I", out, 4, len(out))
     return bytes(out), len(removed), internet_count
 
+
+def read_uleb128(data, offset):
+    value, shift = 0, 0
+    while True:
+        if offset >= len(data):
+            raise ValueError("truncated DEX ULEB128")
+        byte = data[offset]; offset += 1
+        value |= (byte & 0x7f) << shift
+        if not (byte & 0x80):
+            return value, offset
+        shift += 7
+        if shift > 35:
+            raise ValueError("invalid DEX ULEB128")
+
+
+def find_dex_method_code(dex, target):
+    if dex[:4] != b"dex\n":
+        raise ValueError("UC loader classes.dex is not DEX")
+    u32 = lambda o: struct.unpack_from("<I", dex, o)[0]
+    u16 = lambda o: struct.unpack_from("<H", dex, o)[0]
+    string_count, string_off = u32(56), u32(60)
+    type_count, type_off = u32(64), u32(68)
+    proto_count, proto_off = u32(72), u32(76)
+    method_count, method_off = u32(88), u32(92)
+    class_count, class_off = u32(96), u32(100)
+
+    strings = []
+    for i in range(string_count):
+        off = u32(string_off + i * 4)
+        _, pos = read_uleb128(dex, off)
+        end = dex.find(b"\0", pos)
+        if end < 0:
+            raise ValueError("unterminated DEX string")
+        strings.append(dex[pos:end].decode("utf-8", "replace"))
+    types = [strings[u32(type_off + i * 4)] for i in range(type_count)]
+
+    protos = []
+    for i in range(proto_count):
+        off = proto_off + i * 12
+        return_type, params_off = u32(off + 4), u32(off + 8)
+        params = []
+        if params_off:
+            count = u32(params_off)
+            params = [types[u16(params_off + 4 + j * 2)] for j in range(count)]
+        protos.append("(" + "".join(params) + ")" + types[return_type])
+
+    methods = []
+    for i in range(method_count):
+        off = method_off + i * 8
+        methods.append((types[u16(off)], strings[u32(off + 4)], protos[u16(off + 2)]))
+
+    for i in range(class_count):
+        off = class_off + i * 32
+        class_desc = types[u32(off)]
+        if class_desc != target[0]:
+            continue
+        data_off = u32(off + 24)
+        if not data_off:
+            continue
+        pos = data_off
+        static_fields, pos = read_uleb128(dex, pos)
+        instance_fields, pos = read_uleb128(dex, pos)
+        direct_methods, pos = read_uleb128(dex, pos)
+        virtual_methods, pos = read_uleb128(dex, pos)
+        for count in (static_fields, instance_fields):
+            field_index = 0
+            for _ in range(count):
+                diff, pos = read_uleb128(dex, pos)
+                _, pos = read_uleb128(dex, pos)
+                field_index += diff
+        for count in (direct_methods, virtual_methods):
+            method_index = 0
+            for _ in range(count):
+                diff, pos = read_uleb128(dex, pos)
+                _, pos = read_uleb128(dex, pos)
+                code_off, pos = read_uleb128(dex, pos)
+                method_index += diff
+                if methods[method_index] == target:
+                    if not code_off:
+                        raise ValueError("UC floater method has no DEX code")
+                    return code_off
+    raise ValueError("UC floater target method not found: " + repr(target))
+
+
+def patch_uc_loader_dex(dex):
+    data = bytearray(dex)
+    targets = [
+        ("Lcn/uc/gamesdk/lib/ui/view/floater/FloatWindowView;", "onEnterHome", "()V"),
+        ("Lcn/uc/gamesdk/lib/ui/view/floater/FloatWindowView;", "showOnTopActivity",
+         "(Landroid/view/WindowManager$LayoutParams;)Z"),
+    ]
+    for target in targets:
+        code_off = find_dex_method_code(bytes(data), target)
+        registers, ins, outs, tries = struct.unpack_from("<HHHH", data, code_off)
+        insns_size = struct.unpack_from("<I", data, code_off + 12)[0]
+        insns_off = code_off + 16
+        if tries != 0:
+            raise ValueError("unexpected try/catch layout in UC floater method")
+        if target[1] == "onEnterHome":
+            if registers < 1 or ins < 1 or insns_size != 4:
+                raise ValueError("unexpected UC floater onEnterHome code layout")
+            units = [0x000e, 0x0000, 0x0000, 0x0000]  # return-void; no-op tail
+        else:
+            if registers < 1 or ins < 2 or insns_size != 10:
+                raise ValueError("unexpected UC floater showOnTopActivity code layout")
+            units = [0x0012, 0x000f] + [0x0000] * 8  # return false; no-op tail
+        for index, unit in enumerate(units):
+            struct.pack_into("<H", data, insns_off + index * 2, unit)
+        struct.pack_into("<I", data, code_off + 8, 0)  # drop stale debug line table
+
+    # Recalculate the DEX SHA-1 signature and Adler-32 checksum.
+    data[12:32] = hashlib.sha1(data[32:]).digest()
+    struct.pack_into("<I", data, 8, zlib.adler32(data[12:]) & 0xffffffff)
+    patched = bytes(data)
+
+    # Verify both methods now suppress the floating window.
+    for target in targets:
+        code_off = find_dex_method_code(patched, target)
+        size = struct.unpack_from("<I", patched, code_off + 12)[0]
+        off = code_off + 16
+        actual = [struct.unpack_from("<H", patched, off + j * 2)[0] for j in range(size)]
+        expected = [0x000e, 0, 0, 0] if target[1] == "onEnterHome" else [0x0012, 0x000f] + [0] * 8
+        if actual != expected:
+            raise ValueError("UC floater DEX patch verification failed")
+    if hashlib.sha1(patched[32:]).digest() != patched[12:32]:
+        raise ValueError("UC loader DEX SHA-1 verification failed")
+    if zlib.adler32(patched[12:]) & 0xffffffff != struct.unpack_from("<I", patched, 8)[0]:
+        raise ValueError("UC loader DEX Adler-32 verification failed")
+    return patched
+
+
+def patch_uc_loader_apk(apk_bytes):
+    source = zipfile.ZipFile(io.BytesIO(apk_bytes), "r")
+    if "classes.dex" not in source.namelist():
+        raise ValueError("UC loader APK classes.dex is missing")
+    patched_dex = patch_uc_loader_dex(source.read("classes.dex"))
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", allowZip64=True) as destination:
+        destination.comment = source.comment
+        for info in source.infolist():
+            upper = info.filename.upper()
+            if upper == "META-INF/MANIFEST.MF" or (
+                upper.startswith("META-INF/") and upper.endswith((".SF", ".RSA", ".DSA", ".EC"))
+            ):
+                continue
+            zi = zipfile.ZipInfo(info.filename, info.date_time)
+            zi.compress_type = info.compress_type
+            zi.comment = info.comment
+            zi.extra = info.extra
+            zi.internal_attr = info.internal_attr
+            zi.external_attr = info.external_attr
+            zi.create_system = info.create_system
+            payload = patched_dex if info.filename == "classes.dex" else source.read(info.filename)
+            destination.writestr(zi, payload, compress_type=info.compress_type)
+    result = output.getvalue()
+    with zipfile.ZipFile(io.BytesIO(result), "r") as check:
+        bad = check.testzip()
+        if bad:
+            raise ValueError("patched UC loader APK has corrupt entry: " + bad)
+    print("Disabled UC float-window lifecycle and display methods in the embedded loader.", flush=True)
+    print("Removed stale embedded-loader APK signing files; outer APK will be re-signed.", flush=True)
+    return result
+
+
 def rebuild(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.exists(): dst.unlink()
@@ -95,6 +259,8 @@ def rebuild(src, dst):
                     route["route"] = []
                     zout.writestr(zi, json.dumps(route, separators=(",", ":")).encode("utf-8"))
                     route_changed = True
+                elif info.filename == "assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk":
+                    zout.writestr(zi, patch_uc_loader_apk(zin.read(info)))
                 else:
                     with zin.open(info) as inp, zout.open(zi, "w") as out:
                         shutil.copyfileobj(inp, out, 1024 * 1024)
@@ -104,7 +270,9 @@ def rebuild(src, dst):
     if not route_changed: raise RuntimeError("UC SDK route config was not found")
     print(f"Preserved INTERNET permission declarations: {internet_count}", flush=True)
     print(f"Removed optional Baidu analytics metadata: {removed}", flush=True)
-    print("Cleared UC SDK log-upload route; UC login/payment components remain intact.", flush=True)
+    print("Cleared UC SDK log-upload route.", flush=True)
+    print("UC floating ball disabled by patching FloatWindowView.showOnTopActivity and onEnterHome.", flush=True)
+    print("UC SDK account/payment classes remain present; authorization flows are not bypassed.", flush=True)
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
