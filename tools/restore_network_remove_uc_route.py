@@ -33,7 +33,7 @@ def module_ranges(text, module_id):
     for i,start in enumerate(starts):
         end=starts[i+1] if i+1<len(starts) else len(text)
         segment=text[start:end]
-        if re.search(r",\s*"+str(module_id)+r"\\s*,\\s*\\[",segment[-500:]):
+        if re.search(r",\s*"+str(module_id)+r"\s*,\s*\[",segment[-500:]):
             matches.append((start,end,segment))
     return matches
 
