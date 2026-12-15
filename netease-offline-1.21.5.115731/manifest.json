@@ -3,10 +3,10 @@
   "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Network_Compatibility_V6.apk",
+  "fileName": "Minecraft_1.21.5.115731_Version_Network_Repair_V7.apk",
   "totalSize": 679690882,
-  "sha256": "91530b8be17ed51514e954d2934d0ad09c7a8b5e833a39cdbc4080e27ca38843",
-  "publishedRevision": "network-v6-49561631082",
+  "sha256": "f4242232aeafc052c2cbbcdd7a017a7f252a12ebbc9aad9fbf8dfb9796b9e3c2",
+  "publishedRevision": "version-network-v7-49563560536",
   "partSize": 75000000,
   "parts": [
     {
@@ -48,25 +48,25 @@
     {
       "file": "part-06.bin",
       "size": 75000000,
-      "sha256": "e7002dfb16640eb9ff267284ca6f29eb20a5543362342e06019f8f060a881923",
+      "sha256": "cd8fc0b6ad3a0080c78173dfdbdd89a75624cd8cf8d2121eecc28cd3e2eb478d",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-06.bin"
     },
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "a3518fa37941aa1a4aab54d5d6a2cbf857134f85ef1c2a32efffe250360dcc35",
+      "sha256": "395bae7ea1e2dd4184be5b9810c0461e5b90d17ffd50eb1df4cb48bafde2f141",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "319f6ec9c08c1450fca58eaab25043f4289e785d10696dda401880fdd6f98c51",
+      "sha256": "7c2e92752f7db34def42997df379ad5ad81970c548f9a08fb92a222f5d4479fb",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
       "size": 4690882,
-      "sha256": "218eeaa8316b56a1de85f65e7c52c52dba20736030a41f2314d5ab34914f20c9",
+      "sha256": "17325059852ffef0e65d15e4969d0cf1d7df0242935fb21638975b1533d00c26",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
   ]
