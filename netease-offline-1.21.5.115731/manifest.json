@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "status": "pending_upload",
+  "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
   "fileName": "Minecraft_1.21.5.115731_Offline_Menu_Repair_V3.apk",
   "totalSize": 679690880,
-  "sha256": "6fb32d3fbe391a1e580e71ebd685b6694ad6cb5dbb87d9157b23aeb0a02fbd97",
+  "sha256": "b3401ffc5c08a4ae02fb1cc89306d8826e45346d5adaaa7af2e7295fa5e1917a",
   "partSize": 75000000,
   "parts": [
     {
@@ -47,27 +47,26 @@
     {
       "file": "part-06.bin",
       "size": 75000000,
-      "sha256": "dd7ba6a4cb2ef95a4d9b5314a7cb0ac3217aba490657dab7f3753cf1e6a68c7d",
+      "sha256": "0f36c1bea10ecdf7947917ceffab3f7b900925782489b823a49edcd36ab646a1",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-06.bin"
     },
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "ae95ba6116b3cb91a144b68054f397c8f4f795079b5ffe9129ce6344bf1174a1",
+      "sha256": "bb3f1570c6c7417157da00429775838ea084fcd0ef5de50fe36807844b3bd130",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "86351a836f16e61317f2f3e02801942f4ea591492b42c83a680a08585e7e4188",
+      "sha256": "643deb561c02231e361d1c74370e7ea8c96c2a7352afcc4d9499205ec2ee91e7",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
       "size": 4690880,
-      "sha256": "aaaeef7652495c9e0f4a515f92ec3763cdf0151ee56f50ef907472bb40d2ba4a",
+      "sha256": "57541f02189ef6fd7164a18e0cba4cdc81bd2808f6abe03e6331bec93bda836d",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ],
-  "releaseNotes": "V3 adds a narrowly scoped React Native startup fallback: only when the native/login error text identifies a client-version-too-low/please-upgrade rejection AND a cached local UID exists, it calls the game's existing offLineLogin() and routes to Home. No online authentication, entitlement, or payment result is fabricated. The UC float-window methods remain disabled. Online features still require server compatibility."
+  ]
 }
