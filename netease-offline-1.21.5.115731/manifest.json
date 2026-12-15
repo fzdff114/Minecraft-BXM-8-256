@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "status": "ready",
+  "status": "pending_upload",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Compat_Repair_V2.apk",
+  "fileName": "Minecraft_1.21.5.115731_Offline_Menu_Repair_V3.apk",
   "totalSize": 679690880,
   "sha256": "6fb32d3fbe391a1e580e71ebd685b6694ad6cb5dbb87d9157b23aeb0a02fbd97",
   "partSize": 75000000,
@@ -68,5 +68,6 @@
       "sha256": "aaaeef7652495c9e0f4a515f92ec3763cdf0151ee56f50ef907472bb40d2ba4a",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ]
+  ],
+  "releaseNotes": "V3 adds a narrowly scoped React Native startup fallback: only when the native/login error text identifies a client-version-too-low/please-upgrade rejection AND a cached local UID exists, it calls the game's existing offLineLogin() and routes to Home. No online authentication, entitlement, or payment result is fabricated. The UC float-window methods remain disabled. Online features still require server compatibility."
 }
