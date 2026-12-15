@@ -1,74 +1,72 @@
 {
   "schemaVersion": 1,
-  "status": "pending_upload",
+  "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Offline_V2.apk",
-  "totalSize": 679694976,
-  "sha256": "3e5b97b378003680a4bfbbdb12ca04b1750ff6149eab77ea47ac1086c0bc5049",
+  "fileName": "Minecraft_1.21.5.115731_Compat_Repair.apk",
+  "totalSize": 679690880,
+  "sha256": "e5273fc726aaf696f6c7ae5ed24262cafcdd098e4da8c25d0aeafc969a9d9e6e",
   "partSize": 75000000,
   "parts": [
     {
       "file": "part-00.bin",
       "size": 75000000,
-      "sha256": "73de9b9e2325452f03812f9b2a3a8b4ae5008ed9ae30d886ea13949e7f5b1e31",
+      "sha256": "5222a1f36717fe51b0f0e9654ea7080d0db5458e3a6e1c53975c8d35a6d085d4",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-00.bin"
     },
     {
       "file": "part-01.bin",
       "size": 75000000,
-      "sha256": "75cfc46fb9f543b8304a2442becfedaae6b32485b301ee4ecb92d8a44276b8e3",
+      "sha256": "bb3bb08699536c85730d9cf0af44d1c112b7850ad3155b15ea870496c38bac81",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-01.bin"
     },
     {
       "file": "part-02.bin",
       "size": 75000000,
-      "sha256": "7c77b224556962b332d5208bd722dc951278c47f59693ef364c48ee17cbaf215",
+      "sha256": "dde2d0f4ead13349314e103e8e107a3e660dfec64757aa9557a2898166631806",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-02.bin"
     },
     {
       "file": "part-03.bin",
       "size": 75000000,
-      "sha256": "50317c009ccac4f62808fe37bdd3e1b20d03c7fa9ce78120e6f537196864539a",
+      "sha256": "bf63ae3c50e79c8afdeaa06b8ee6fca3984d6b7d754e7918edf17e76d831c941",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-03.bin"
     },
     {
       "file": "part-04.bin",
       "size": 75000000,
-      "sha256": "09395e276c7e1562f7a11e1d74da68dd5d40c79be802b7c836542eb3789b944e",
+      "sha256": "275929d6ee1663aa51962b3892bf22b918f49b430b7108fdae603ac7ffbc8474",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-04.bin"
     },
     {
       "file": "part-05.bin",
       "size": 75000000,
-      "sha256": "2d741188fa8fa1d8b46211c287823650ba0ea32733ab9e857ac191ad64c6dad2",
+      "sha256": "0a50e82f60220c8f20aa0879e6b317f9b0815d254e7fcea24e39701ec8d651fa",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-05.bin"
     },
     {
       "file": "part-06.bin",
       "size": 75000000,
-      "sha256": "2f28b4ef99b767b8ecbafabe26f96563a6ea5ecdd0ef1745e74bdd0f0d6646dc",
+      "sha256": "dd7ba6a4cb2ef95a4d9b5314a7cb0ac3217aba490657dab7f3753cf1e6a68c7d",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-06.bin"
     },
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "fcb3156e45fe1eca79273d610579f7f320a89ff909a4581fb29415ecb89c500a",
+      "sha256": "ae95ba6116b3cb91a144b68054f397c8f4f795079b5ffe9129ce6344bf1174a1",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "381d2ed34aa7ea7d8895e78aafd86d67fa2f1959c7ebc621e84bcae2bb3172fd",
+      "sha256": "b03b55ac6f69a04e9205b0a6783e2225c5c6a81fe2ad5cf12b2b15b3eabe4e04",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
-      "size": 4694976,
-      "sha256": "0c96b7e0ccc1cdb5adb35fc7f2dfb815801a026356c21a19667e0912edc244bc",
+      "size": 4690880,
+      "sha256": "8029d5260d575e6bc4f862efa21e932e71efa8e2b0236a24f2dfe9c6f5ce624e",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
-  ],
-  "publishedRevision": "2026-12-15-cache-refresh-1",
-  "releaseNotes": "A startup compatibility repair is being prepared. The prior build removed INTERNET permissions; the repair preserves networking, disables optional analytics/log upload routes, and retains UC account/payment authorization."
+  ]
 }
