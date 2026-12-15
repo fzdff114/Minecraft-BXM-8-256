@@ -1,0 +1,169 @@
+name: Publish Minecraft native splash entry repair V4
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/patch-splash-repair.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: minecraft-splash-repair-publish
+  cancel-in-progress: false
+
+jobs:
+  patch-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble the currently published V3 APK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, os
+          root=pathlib.Path("netease-offline-1.21.5.115731")
+          manifest=json.loads((root/"manifest.json").read_text())
+          if manifest.get("status") != "ready":
+              raise SystemExit("Current published APK is not ready")
+          output=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_V3_source.apk"
+          digest=hashlib.sha256()
+          total=0
+          with output.open("wb") as out:
+              for part in manifest["parts"]:
+                  data=(root/part["file"]).read_bytes()
+                  if len(data) != part["size"]:
+                      raise SystemExit("Shard size mismatch: "+part["file"])
+                  if hashlib.sha256(data).hexdigest() != part["sha256"]:
+                      raise SystemExit("Shard hash mismatch: "+part["file"])
+                  out.write(data); digest.update(data); total += len(data)
+          if total != manifest["totalSize"]: raise SystemExit("Reassembled APK size mismatch")
+          if digest.hexdigest() != manifest["sha256"]: raise SystemExit("Reassembled APK SHA-256 mismatch")
+          print("SOURCE_FILE="+str(output))
+          print("SOURCE_SIZE="+str(total))
+          print("SOURCE_SHA256="+digest.hexdigest())
+          PY
+          echo "SOURCE_APK=$RUNNER_TEMP/Minecraft_V3_source.apk" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Patch native splash tap handler
+        shell: bash
+        run: |
+          python3 tools/patch_native_splash_click.py \
+            --input "$SOURCE_APK" \
+            --output "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4_unsigned.apk"
+
+      - name: Align and sign APK
+        shell: bash
+        run: |
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/splash-repair.jks" \
+            -storepass "temporary-splash-repair" \
+            -keypass "temporary-splash-repair" \
+            -alias splash-repair -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Minecraft Splash Entry Repair"
+          "$B/zipalign" -f -p 4 \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4_unsigned.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4_aligned.apk"
+          "$B/apksigner" sign \
+            --ks "$RUNNER_TEMP/splash-repair.jks" \
+            --ks-key-alias splash-repair \
+            --ks-pass pass:temporary-splash-repair \
+            --key-pass pass:temporary-splash-repair \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4_aligned.apk"
+          "$B/zipalign" -c -v 4 "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk"
+          "$B/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk"
+
+      - name: Verify splash, UC float-window, RN fallback and APK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, sys, zipfile, json
+          import os
+          sys.path.insert(0,"tools")
+          from patch_native_splash_click import verify_dex
+          from build_offline_distribution import patch_axml, verify_uc_loader_apk, verify_rn_login_version_gate
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("Corrupt APK entry: "+bad)
+              names=set(z.namelist())
+              required=["classes.dex","AndroidManifest.xml","assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk","assets/rn/index.bundle","assets/ucgamesdk/config/route.json"]
+              missing=[x for x in required if x not in names]
+              if missing: raise SystemExit("Missing APK entries: "+repr(missing))
+              verify_dex(z.read("classes.dex"))
+              _,_,internet=patch_axml(z.read("AndroidManifest.xml"))
+              if internet < 1: raise SystemExit("INTERNET permission missing")
+              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
+              verify_rn_login_version_gate(z.read("assets/rn/index.bundle"))
+              route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
+              if route.get("route") != []: raise SystemExit("UC upload route is not disabled")
+          data=apk.read_bytes()
+          print("NATIVE_SPLASH_STEP4_CLICK=verified")
+          print("UC_FLOAT_WINDOW=verified")
+          print("RN_CLIENT_VERSION_OFFLINE_FALLBACK=verified")
+          print("UC_LOG_UPLOAD_ROUTE=disabled")
+          print("INTERNET_PERMISSION=preserved")
+          print("APK_SIZE="+str(len(data)))
+          print("APK_SHA256="+hashlib.sha256(data).hexdigest())
+          PY
+
+      - name: Split APK and generate ready manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk"
+          out=pathlib.Path("netease-offline-1.21.5.115731")
+          out.mkdir(parents=True,exist_ok=True)
+          for old in out.glob("part-*.bin"): old.unlink()
+          part_size=75000000; parts=[]
+          with apk.open("rb") as src:
+              index=0
+              while True:
+                  data=src.read(part_size)
+                  if not data: break
+                  name="part-{0:02d}.bin".format(index)
+                  (out/name).write_bytes(data)
+                  parts.append({"file":name,"size":len(data),"sha256":hashlib.sha256(data).hexdigest(),"url":"https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/"+name})
+                  index+=1
+          total=apk.stat().st_size; digest=hashlib.sha256(apk.read_bytes()).hexdigest()
+          if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard total mismatch")
+          filename="Minecraft_1.21.5.115731_Splash_Entry_Repair_V4.apk"
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":filename,"totalSize":total,"sha256":digest,"publishedRevision":"splash-v4-"+os.environ["GITHUB_RUN_ID"],"partSize":part_size,"parts":parts}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          sums=[digest+"  "+filename]+[p["sha256"]+"  "+p["file"] for p in parts]
+          (out/"SHA256SUMS.txt").write_text("\n".join(sums)+"\n")
+          print("MANIFEST_STATUS=ready"); print("APK_FILE="+filename); print("APK_SIZE="+str(total)); print("APK_SHA256="+digest); print("PART_COUNT="+str(len(parts)))
+          PY
+
+      - name: Publish V4 shards
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add netease-offline-1.21.5.115731/
+          git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
+          git commit -m "Publish Minecraft splash entry repair V4 APK shards"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
