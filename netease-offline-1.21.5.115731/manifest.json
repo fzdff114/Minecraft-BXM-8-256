@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "ready",
+  "status": "pending_upload",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
   "fileName": "Minecraft_1.21.5.115731_Offline_V2.apk",
@@ -69,5 +69,6 @@
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
   ],
-  "publishedRevision": "2026-12-15-cache-refresh-1"
+  "publishedRevision": "2026-12-15-cache-refresh-1",
+  "releaseNotes": "A startup compatibility repair is being prepared. The prior build removed INTERNET permissions; the repair preserves networking, disables optional analytics/log upload routes, and retains UC account/payment authorization."
 }
