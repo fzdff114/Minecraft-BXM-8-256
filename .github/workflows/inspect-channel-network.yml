@@ -1,0 +1,61 @@
+name: Inspect Minecraft channel and network SDKs
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-channel-network.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Reassemble and verify V5 APK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("netease-offline-1.21.5.115731")
+          m=json.loads((root/"manifest.json").read_text())
+          if m.get("status")!="ready" or "V5" not in m.get("fileName",""):
+              raise SystemExit("V5 source manifest is not ready")
+          out=pathlib.Path("Minecraft_V5_scan_source.apk")
+          h=hashlib.sha256();total=0
+          with out.open("wb") as f:
+              for p in m["parts"]:
+                  b=(root/p["file"]).read_bytes()
+                  if len(b)!=p["size"] or hashlib.sha256(b).hexdigest()!=p["sha256"]:
+                      raise SystemExit("bad shard: "+p["file"])
+                  f.write(b);h.update(b);total+=len(b)
+          if total!=m["totalSize"] or h.hexdigest()!=m["sha256"]:
+              raise SystemExit("APK SHA/size mismatch")
+          print("SCAN_SOURCE_SHA256="+h.hexdigest())
+          PY
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Scan app and embedded channel SDKs
+        shell: bash
+        run: |
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/aapt" dump permissions Minecraft_V5_scan_source.apk > outer-permissions.txt
+          python3 tools/analyze_channel_network.py --apk Minecraft_V5_scan_source.apk --out channel-network-report.md
+          echo "===== OUTER APK PERMISSIONS ====="
+          cat outer-permissions.txt
+          echo "===== SCAN REPORT: KEY AREAS ====="
+          grep -n -E "^(## |[- ]+.*(UC|uc|UCPay|account|login|channel|update|pay|http))" channel-network-report.md | head -n 1200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-V5-channel-network-scan
+          path: |
+            channel-network-report.md
+            outer-permissions.txt
+          if-no-files-found: error
