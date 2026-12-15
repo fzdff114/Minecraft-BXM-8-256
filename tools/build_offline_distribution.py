@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, io, json, pathlib, shutil, struct, zipfile, zlib
+import argparse, hashlib, io, json, pathlib, re, shutil, struct, zipfile, zlib
 
 def patch_axml(data):
     if len(data) < 8 or struct.unpack_from("<H", data, 0)[0] != 3:
@@ -237,13 +237,13 @@ def patch_rn_login_version_gate(bundle):
     if not bundle.startswith(b"var __DEV__"):
         raise ValueError("unexpected React Native bundle header")
     text = bundle.decode("utf-8")
-    starts = [m.start() for m in re.finditer(r"__d\\(", text)]
+    starts = [m.start() for m in re.finditer(r"__d\(", text)]
     target_start = None
     target_end = None
     for index, start in enumerate(starts):
         end = starts[index + 1] if index + 1 < len(starts) else len(text)
         segment = text[start:end]
-        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+        if re.search(r",\s*924\s*,\s*\[", segment[-500:]):
             if target_start is not None:
                 raise ValueError("duplicate React Native login failure module 924")
             target_start, target_end = start, end
@@ -282,12 +282,12 @@ def patch_rn_login_version_gate(bundle):
 
     # Parse module 924 again and check that the specific fallback occurs once.
     check = patched.decode("utf-8")
-    positions = [m.start() for m in re.finditer(r"__d\\(", check)]
+    positions = [m.start() for m in re.finditer(r"__d\(", check)]
     matches = 0
     for index, start in enumerate(positions):
         end = positions[index + 1] if index + 1 < len(positions) else len(check)
         segment = check[start:end]
-        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+        if re.search(r",\s*924\s*,\s*\[", segment[-500:]):
             matches += segment.count("var versionGateText=")
     if matches != 1:
         raise ValueError("React Native offline fallback verification failed")
@@ -297,12 +297,12 @@ def patch_rn_login_version_gate(bundle):
 
 def verify_rn_login_version_gate(bundle):
     text = bundle.decode("utf-8")
-    positions = [m.start() for m in re.finditer(r"__d\\(", text)]
+    positions = [m.start() for m in re.finditer(r"__d\(", text)]
     found = 0
     for index, start in enumerate(positions):
         end = positions[index + 1] if index + 1 < len(positions) else len(text)
         segment = text[start:end]
-        if re.search(r",\\s*924\\s*,\\s*\\[", segment[-500:]):
+        if re.search(r",\s*924\s*,\s*\[", segment[-500:]):
             found += segment.count("var versionGateText=")
             if "L();" not in segment or "(0,T.resetRouter)({routeName:'Home'});" not in segment:
                 raise ValueError("offline fallback route is incomplete")
