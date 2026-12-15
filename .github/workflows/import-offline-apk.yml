@@ -1,4 +1,4 @@
-name: Import and publish offline Minecraft APK shards
+name: Repair and publish Minecraft compatibility APK shards
 on:
   push:
     branches: [main]
@@ -38,16 +38,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
-      - name: Remove INTERNET permission
+      - name: Preserve INTERNET; disable optional telemetry configuration
         run: |
           python3 tools/build_offline_distribution.py --input "$RUNNER_TEMP/mc/original.apk" --output "$RUNNER_TEMP/mc/unsigned.apk"
       - name: Align and sign APK
         shell: bash
         run: |
           B="$ANDROID_HOME/build-tools/35.0.0"
-          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/mc/offline.jks" -storepass "temporary-offline-signing" -keypass "temporary-offline-signing" -alias offline -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Minecraft Offline Build"
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/mc/offline.jks" -storepass "temporary-offline-signing" -keypass "temporary-offline-signing" -alias offline -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Minecraft Compatibility Repair"
           "$B/zipalign" -f -p 4 "$RUNNER_TEMP/mc/unsigned.apk" "$RUNNER_TEMP/mc/aligned.apk"
-          "$B/apksigner" sign --ks "$RUNNER_TEMP/mc/offline.jks" --ks-key-alias offline --ks-pass pass:temporary-offline-signing --key-pass pass:temporary-offline-signing --out "$RUNNER_TEMP/mc/Minecraft_1.21.5.115731_Offline.apk" "$RUNNER_TEMP/mc/aligned.apk"
+          "$B/apksigner" sign --ks "$RUNNER_TEMP/mc/offline.jks" --ks-key-alias offline --ks-pass pass:temporary-offline-signing --key-pass pass:temporary-offline-signing --out "$RUNNER_TEMP/mc/Minecraft_1.21.5.115731_Compat_Repair.apk" "$RUNNER_TEMP/mc/aligned.apk"
           "$B/apksigner" verify --verbose "$RUNNER_TEMP/mc/Minecraft_1.21.5.115731_Offline.apk"
       - name: Verify, split and create manifest
         shell: bash
@@ -74,7 +74,7 @@ jobs:
           total=apk.stat().st_size
           if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard sizes do not match APK")
           digest=hashlib.sha256(apk.read_bytes()).hexdigest()
-          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":"Minecraft_1.21.5.115731_Offline_V2.apk","totalSize":total,"sha256":digest,"partSize":part_size,"parts":parts}
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames","versionName":"1.21.5.115731","fileName":"Minecraft_1.21.5.115731_Compat_Repair.apk","totalSize":total,"sha256":digest,"partSize":part_size,"parts":parts}
           (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
           (out/"SHA256SUMS.txt").write_text(digest+"  "+manifest["fileName"]+"\n"+"".join(p["sha256"]+"  "+p["file"]+"\n" for p in parts))
           print("APK_SIZE",total); print("APK_SHA256",digest); print("PARTS",len(parts))
@@ -86,7 +86,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add netease-offline-1.21.5.115731/
           git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
-          git commit -m "Publish verified Minecraft offline APK shards"
+          git commit -m "Publish Minecraft startup compatibility repair APK shards"
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
