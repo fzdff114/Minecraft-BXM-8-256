@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, pathlib, shutil, struct, zipfile
+import argparse, hashlib, json, pathlib, shutil, struct, zipfile
 
 def patch_axml(data):
     if len(data) < 8 or struct.unpack_from("<H", data, 0)[0] != 3:
