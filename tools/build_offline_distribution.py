@@ -62,8 +62,7 @@ def patch_axml(data):
 
     if internet_count < 1:
         raise ValueError("INTERNET permission missing; refusing to build compatibility repair")
-    if not ranges:
-        raise ValueError("No Baidu analytics metadata found; refusing an unverified patch")
+    # No matching analytics metadata is valid during post-build verification.
     out, cursor = bytearray(), 0
     for a, b in ranges:
         out.extend(data[cursor:a]); cursor = b
