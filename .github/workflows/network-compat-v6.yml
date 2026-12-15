@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/network-compat-v6.yml"
+      - "tools/restore_network_remove_uc_route.py"
   workflow_dispatch:
 
 permissions:
