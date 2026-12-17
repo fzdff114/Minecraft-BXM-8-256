@@ -3,10 +3,10 @@
   "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Version_Network_Repair_V7.apk",
+  "fileName": "Minecraft_1.21.5.115731_Offline_Nickname_V8.apk",
   "totalSize": 679690882,
-  "sha256": "f4242232aeafc052c2cbbcdd7a017a7f252a12ebbc9aad9fbf8dfb9796b9e3c2",
-  "publishedRevision": "version-network-v7-49563560536",
+  "sha256": "c01b3019e7bad68edb837cec0ed29e4b0b205123c8a9db5a1f40b3a07dee63c9",
+  "publishedRevision": "offline-nickname-v8-50064418071",
   "partSize": 75000000,
   "parts": [
     {
@@ -48,25 +48,25 @@
     {
       "file": "part-06.bin",
       "size": 75000000,
-      "sha256": "cd8fc0b6ad3a0080c78173dfdbdd89a75624cd8cf8d2121eecc28cd3e2eb478d",
+      "sha256": "37c1b57b18c18dec4ab07bb47e36f5c6b380fe6d018dcb6c5dfee0f4185c9e22",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-06.bin"
     },
     {
       "file": "part-07.bin",
       "size": 75000000,
-      "sha256": "395bae7ea1e2dd4184be5b9810c0461e5b90d17ffd50eb1df4cb48bafde2f141",
+      "sha256": "318947fde0fb30e01b056ad8d92941cf6ed15e8789789ba87847cdcf437aa2eb",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-07.bin"
     },
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "7c2e92752f7db34def42997df379ad5ad81970c548f9a08fb92a222f5d4479fb",
+      "sha256": "4a6a2a926ba5a5ce6bdf8bdb49a922ff99d809d964fdfa08edbb27a17332ea49",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
       "size": 4690882,
-      "sha256": "17325059852ffef0e65d15e4969d0cf1d7df0242935fb21638975b1533d00c26",
+      "sha256": "58a1ca6566719f0758f38b74c032bea1c31ac84cd31b352bdfbacc0797125fa8",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
   ]
