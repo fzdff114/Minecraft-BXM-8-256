@@ -3,10 +3,10 @@
   "status": "ready",
   "packageName": "com.netease.mc.aligames",
   "versionName": "1.21.5.115731",
-  "fileName": "Minecraft_1.21.5.115731_Offline_Nickname_V8.apk",
+  "fileName": "Minecraft_1.21.5.115731_Offline_Native_Flow_V9.apk",
   "totalSize": 679690882,
-  "sha256": "c01b3019e7bad68edb837cec0ed29e4b0b205123c8a9db5a1f40b3a07dee63c9",
-  "publishedRevision": "offline-nickname-v8-50064418071",
+  "sha256": "cca7feeeec8f211bb80266a43d623aab007e4ede26670b16b7505cc119fb42b5",
+  "publishedRevision": "offline-native-flow-v9-50087071955",
   "partSize": 75000000,
   "parts": [
     {
@@ -60,13 +60,13 @@
     {
       "file": "part-08.bin",
       "size": 75000000,
-      "sha256": "4a6a2a926ba5a5ce6bdf8bdb49a922ff99d809d964fdfa08edbb27a17332ea49",
+      "sha256": "be6a8186188ba7bf91296fb3c5fe9d4df5677ea038d6792aac6815026d89edaf",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-08.bin"
     },
     {
       "file": "part-09.bin",
       "size": 4690882,
-      "sha256": "58a1ca6566719f0758f38b74c032bea1c31ac84cd31b352bdfbacc0797125fa8",
+      "sha256": "4bf1e875613ea8cc768f124fd4f2391fe44f154b6cda50766e9eb2862608cd6c",
       "url": "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/part-09.bin"
     }
   ]
