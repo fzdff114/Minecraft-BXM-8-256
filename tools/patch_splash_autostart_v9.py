@@ -23,7 +23,7 @@ def field_index(dex, target):
     sc,so=u32(56),u32(60)
     strings=[]
     for i in range(sc):
-        off=u32(so+i*4); _,p=read_uleb128(dex,off); end=dex.find(b"\\0",p)
+        off=u32(so+i*4); _,p=read_uleb128(dex,off); end=dex.find(b"\0",p)
         strings.append(dex[p:end].decode("utf-8","replace"))
     types=[strings[u32(u32(68)+i*4)] for i in range(u32(64))]
     count,off=u32(80),u32(84)
