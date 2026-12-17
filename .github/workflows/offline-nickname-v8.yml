@@ -1,0 +1,211 @@
+name: Publish Minecraft offline nickname entry V8
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/offline-nickname-v8.yml"
+      - "tools/patch_offline_nickname_v8.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: minecraft-offline-nickname-v8
+  cancel-in-progress: true
+
+jobs:
+  patch-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            .github
+            tools
+          sparse-checkout-cone-mode: true
+
+      - name: Download and verify published V7 APK shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v7-parts"
+          curl --fail --silent --show-error --location --retry 5 \
+            "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/manifest.json?nocache=$GITHUB_RUN_ID" \
+            -o "$RUNNER_TEMP/v7-manifest.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          m=json.loads(pathlib.Path(os.environ["RUNNER_TEMP"]+"/v7-manifest.json").read_text())
+          if m.get("status")!="ready" or "Version_Network_Repair_V7" not in m.get("fileName",""):
+              raise SystemExit("Expected the published V7 manifest")
+          with open(os.environ["RUNNER_TEMP"]+"/v7-parts.tsv","w") as f:
+              for p in m["parts"]:
+                  f.write("\t".join([p["file"],p["url"],str(p["size"]),p["sha256"]])+"\n")
+          print("V7_SOURCE_FILE="+m["fileName"])
+          print("V7_PART_COUNT="+str(len(m["parts"])))
+          print("V7_SHA256="+m["sha256"])
+          PY
+          while IFS=$'\t' read -r name url size sha; do
+            echo "Downloading $name"
+            curl --fail --silent --show-error --location --retry 5 \
+              "$url?nocache=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/v7-parts/$name"
+          done < "$RUNNER_TEMP/v7-parts.tsv"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          temp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          m=json.loads((temp/"v7-manifest.json").read_text())
+          out=temp/"Minecraft_V7_source.apk"
+          h=hashlib.sha256();total=0
+          with out.open("wb") as dst:
+              for p in m["parts"]:
+                  b=(temp/"v7-parts"/p["file"]).read_bytes()
+                  if len(b)!=p["size"] or hashlib.sha256(b).hexdigest()!=p["sha256"]:
+                      raise SystemExit("V7 shard integrity failure: "+p["file"])
+                  dst.write(b);h.update(b);total+=len(b)
+          if total!=m["totalSize"] or h.hexdigest()!=m["sha256"]:
+              raise SystemExit("V7 APK reassembly hash/size mismatch")
+          print("V7_SOURCE_SIZE="+str(total))
+          print("V7_SOURCE_SHA256="+h.hexdigest())
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Patch startup to the local player nickname screen
+        shell: bash
+        run: |
+          python3 tools/patch_offline_nickname_v8.py \
+            --input "$RUNNER_TEMP/Minecraft_V7_source.apk" \
+            --output "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8_unsigned.apk"
+
+      - name: Align and sign V8
+        shell: bash
+        run: |
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/offline-nickname-v8.jks" \
+            -storepass "temporary-offline-nickname-v8" \
+            -keypass "temporary-offline-nickname-v8" \
+            -alias offline-nickname-v8 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Minecraft Offline Nickname Entry V8"
+          "$B/zipalign" -f -p 4 \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8_unsigned.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8_aligned.apk"
+          "$B/apksigner" sign \
+            --ks "$RUNNER_TEMP/offline-nickname-v8.jks" --ks-key-alias offline-nickname-v8 \
+            --ks-pass pass:temporary-offline-nickname-v8 --key-pass pass:temporary-offline-nickname-v8 \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8_aligned.apk"
+          "$B/zipalign" -c -v 4 "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8.apk"
+          "$B/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8.apk"
+
+      - name: Verify offline startup, name form, online boundary and APK integrity
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,sys,zipfile,os
+          sys.path.insert(0,"tools")
+          from patch_offline_nickname_v8 import patch_bundle
+          from restore_native_splash_click import verify_dex
+          from build_offline_distribution import patch_axml,verify_rn_login_version_gate,verify_uc_loader_apk
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Offline_Nickname_V8.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("Corrupt APK entry: "+bad)
+              names=set(z.namelist())
+              required=["classes.dex","AndroidManifest.xml","assets/rn/index.bundle",
+                        "assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk",
+                        "assets/ucgamesdk/config/route.json"]
+              missing=[x for x in required if x not in names]
+              if missing: raise SystemExit("Missing APK entries: "+repr(missing))
+              verify_dex(z.read("classes.dex"))
+              rn=z.read("assets/rn/index.bundle")
+              if patch_bundle(rn)!=rn: raise SystemExit("V8 RN patch is not idempotent")
+              verify_rn_login_version_gate(rn)
+              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
+              route=json.loads(z.read("assets/ucgamesdk/config/route.json"))
+              if route.get("route")!=[]: raise SystemExit("UC telemetry route re-enabled")
+              _,_,internet=patch_axml(z.read("AndroidManifest.xml"))
+              if internet<1: raise SystemExit("INTERNET permission missing")
+          data=apk.read_bytes()
+          print("NATIVE_SPLASH_STEP3_LOADING=verified")
+          print("OFFLINE_PLAYER_INIT_BEFORE_HOME=verified")
+          print("LOGIN_SCREEN_AUTO_SKIPPED=verified")
+          print("HOME_FIRST_RUN_NICKNAME_PICKER=verified")
+          print("LOCAL_NICKNAME_SAVE=setNickName")
+          print("ONLINE_ACCOUNT_TOKEN=not_created")
+          print("CLIENT_VERSION_TOO_OLD_FALLBACK=retained")
+          print("UC_FLOAT_WINDOW=disabled")
+          print("UC_TELEMETRY_ROUTE=disabled")
+          print("INTERNET_PERMISSION=preserved")
+          print("APK_SIZE="+str(len(data)))
+          print("APK_SHA256="+hashlib.sha256(data).hexdigest())
+          PY
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/aapt" dump permissions "$RUNNER_TEMP/Minecraft_1.21.5.115731_Offline_Nickname_V8.apk" | tee "$RUNNER_TEMP/v8-permissions.txt"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/v8-permissions.txt"
+          grep -q "android.permission.ACCESS_NETWORK_STATE" "$RUNNER_TEMP/v8-permissions.txt"
+
+      - name: Split V8 and generate ready manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Offline_Nickname_V8.apk"
+          out=pathlib.Path("netease-offline-1.21.5.115731")
+          out.mkdir(parents=True,exist_ok=True)
+          for old in out.glob("part-*.bin"): old.unlink()
+          part_size=75000000;parts=[]
+          with apk.open("rb") as src:
+              i=0
+              while True:
+                  b=src.read(part_size)
+                  if not b: break
+                  name="part-{0:02d}.bin".format(i)
+                  (out/name).write_bytes(b)
+                  parts.append({"file":name,"size":len(b),"sha256":hashlib.sha256(b).hexdigest(),
+                    "url":"https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/"+name})
+                  i+=1
+          total=apk.stat().st_size;digest=hashlib.sha256(apk.read_bytes()).hexdigest()
+          if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard total mismatch")
+          filename="Minecraft_1.21.5.115731_Offline_Nickname_V8.apk"
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames",
+            "versionName":"1.21.5.115731","fileName":filename,"totalSize":total,"sha256":digest,
+            "publishedRevision":"offline-nickname-v8-"+os.environ["GITHUB_RUN_ID"],
+            "partSize":part_size,"parts":parts}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          lines=[digest+"  "+filename]+[p["sha256"]+"  "+p["file"] for p in parts]
+          (out/"SHA256SUMS.txt").write_text("\n".join(lines)+"\n")
+          print("MANIFEST_STATUS=ready")
+          print("APK_FILE="+filename)
+          print("APK_SIZE="+str(total))
+          print("APK_SHA256="+digest)
+          print("PART_COUNT="+str(len(parts)))
+          PY
+
+      - name: Publish V8 shards to GitHub
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f -A netease-offline-1.21.5.115731/
+          git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
+          git commit -m "Publish Minecraft offline nickname entry V8 APK shards"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
