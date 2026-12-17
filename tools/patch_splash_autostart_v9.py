@@ -85,7 +85,15 @@ def verify_dex(dex):
     return True
 
 def patch_dex(dex):
-    if verify_dex(dex): return dex
+    if hashlib.sha1(dex[32:]).digest()!=dex[12:32]:
+        raise ValueError("input DEX SHA-1 mismatch")
+    if zlib.adler32(dex[12:])&0xffffffff != struct.unpack_from("<I",dex,8)[0]:
+        raise ValueError("input DEX Adler-32 mismatch")
+    try:
+        verify_dex(dex)
+        return dex
+    except ValueError:
+        pass
     data=bytearray(dex)
     off=code_offset(bytes(data),CLICK)
     regs,ins,outs,tries=struct.unpack_from("<HHHH",data,off)
