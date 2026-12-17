@@ -69,12 +69,12 @@ NICKNAME_INIT_ORIGINAL = "i.getRandomNickname(),i.getAvatarSrc(),(0,_.initIntro)
 NICKNAME_INIT_PATCHED = "i.getRandomNickname(),i}return"
 
 def module_ranges(text, module_id):
-    starts=[m.start() for m in re.finditer(r"__d\\(",text)]
+    starts=[m.start() for m in re.finditer(r"__d\(",text)]
     out=[]
     for j,start in enumerate(starts):
         end=starts[j+1] if j+1<len(starts) else len(text)
         seg=text[start:end]
-        if re.search(r"\\},"+str(module_id)+r",\\[",seg[-500:]):
+        if re.search(r"\},"+str(module_id)+r",\[",seg[-500:]):
             out.append((start,end,seg))
     return out
 
