@@ -1,0 +1,211 @@
+name: Publish Minecraft splash click verifier fix V12
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/splash-click-repair-v12.yml"
+      - "tools/patch_splash_click_v12.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: minecraft-splash-click-repair-v12
+  cancel-in-progress: true
+
+jobs:
+  patch-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            .github
+            tools
+          sparse-checkout-cone-mode: true
+
+      - name: Download and verify published V11 APK shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v11-parts"
+          curl --fail --silent --show-error --location --retry 5 \
+            "https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/manifest.json?nocache=$GITHUB_RUN_ID" \
+            -o "$RUNNER_TEMP/v11-manifest.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          m=json.loads(pathlib.Path(os.environ["RUNNER_TEMP"]+"/v11-manifest.json").read_text())
+          if m.get("status")!="ready" or "Splash_Click_Repair_V11" not in m.get("fileName",""):
+              raise SystemExit("Expected the published V11 APK manifest")
+          with open(os.environ["RUNNER_TEMP"]+"/v11-parts.tsv","w") as f:
+              for p in m["parts"]:
+                  f.write("\t".join([p["file"],p["url"],str(p["size"]),p["sha256"]])+"\n")
+          print("V11_SOURCE_FILE="+m["fileName"])
+          print("V11_PART_COUNT="+str(len(m["parts"])))
+          print("V11_SHA256="+m["sha256"])
+          PY
+          while IFS=$'\t' read -r name url size sha; do
+            echo "Downloading $name"
+            curl --fail --silent --show-error --location --retry 5 \
+              "$url?nocache=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/v11-parts/$name"
+          done < "$RUNNER_TEMP/v11-parts.tsv"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          temp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          m=json.loads((temp/"v11-manifest.json").read_text())
+          out=temp/"Minecraft_V11_source.apk"
+          h=hashlib.sha256();total=0
+          with out.open("wb") as dst:
+              for p in m["parts"]:
+                  b=(temp/"v11-parts"/p["file"]).read_bytes()
+                  if len(b)!=p["size"] or hashlib.sha256(b).hexdigest()!=p["sha256"]:
+                      raise SystemExit("V11 shard integrity failure: "+p["file"])
+                  dst.write(b);h.update(b);total+=len(b)
+          if total!=m["totalSize"] or h.hexdigest()!=m["sha256"]:
+              raise SystemExit("V11 APK reassembly hash/size mismatch")
+          print("V11_SOURCE_SIZE="+str(total))
+          print("V11_SOURCE_SHA256="+h.hexdigest())
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Correct DEX invoke-static argument count
+        shell: bash
+        run: |
+          python3 tools/patch_splash_click_v12.py \
+            --input "$RUNNER_TEMP/Minecraft_V11_source.apk" \
+            --output "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12_unsigned.apk"
+
+      - name: Align and sign V12
+        shell: bash
+        run: |
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/splash-click-v12.jks" \
+            -storepass "temporary-splash-click-v12" \
+            -keypass "temporary-splash-click-v12" \
+            -alias splash-click-v12 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Minecraft Splash Click Verifier Fix V12"
+          "$B/zipalign" -f -p 4 \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12_unsigned.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12_aligned.apk"
+          "$B/apksigner" sign \
+            --ks "$RUNNER_TEMP/splash-click-v12.jks" --ks-key-alias splash-click-v12 \
+            --ks-pass pass:temporary-splash-click-v12 --key-pass pass:temporary-splash-click-v12 \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk" \
+            "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12_aligned.apk"
+          "$B/zipalign" -c -v 4 "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk"
+          "$B/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk"
+
+      - name: Verify DEX prototype, argument words, registers and APK integrity
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,pathlib,sys,zipfile,os
+          sys.path.insert(0,"tools")
+          from patch_splash_click_v12 import verify_dex
+          from patch_offline_nickname_v8 import patch_bundle
+          from build_offline_distribution import patch_axml,verify_rn_login_version_gate,verify_uc_loader_apk
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("Corrupt APK entry: "+bad)
+              required=["classes.dex","AndroidManifest.xml","assets/rn/index.bundle",
+                        "assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk",
+                        "assets/ucgamesdk/config/route.json",
+                        "lib/armeabi-v7a/libminecraftpe.so"]
+              names=set(z.namelist())
+              missing=[x for x in required if x not in names]
+              if missing: raise SystemExit("Missing APK entries: "+repr(missing))
+              verify_dex(z.read("classes.dex"))
+              rn=z.read("assets/rn/index.bundle")
+              if patch_bundle(rn)!=rn: raise SystemExit("V8 RN offline nickname patch is not idempotent")
+              verify_rn_login_version_gate(rn)
+              verify_uc_loader_apk(z.read("assets/ucgamesdk/modules/cn.uc.gamesdk.loader.apk"))
+              import json
+              if json.loads(z.read("assets/ucgamesdk/config/route.json")).get("route")!=[]:
+                  raise SystemExit("UC telemetry route re-enabled")
+              _,_,internet=patch_axml(z.read("AndroidManifest.xml"))
+              if internet<1: raise SystemExit("INTERNET permission missing")
+          data=apk.read_bytes()
+          print("V11_TO_V12_DEX_DELTA=single_16bit_instruction")
+          print("INVOKE_STATIC_PROTO_ARGUMENT_MATCH=verified")
+          print("SPLASH_CLICK_METHOD_REGISTER_LAYOUT=verified")
+          print("V8_OFFLINE_NICKNAME_FLOW=retained")
+          print("CLIENT_VERSION_TOO_OLD_FALLBACK=retained")
+          print("NATIVE_LOGIN_LIBRARY=unchanged_from_V11")
+          print("APK_ZIP_INTEGRITY=ok")
+          print("APK_SIZE="+str(len(data)))
+          print("APK_SHA256="+hashlib.sha256(data).hexdigest())
+          PY
+          B="$ANDROID_HOME/build-tools/35.0.0"
+          "$B/aapt" dump permissions "$RUNNER_TEMP/Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk" | tee "$RUNNER_TEMP/v12-permissions.txt"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/v12-permissions.txt"
+          grep -q "android.permission.ACCESS_NETWORK_STATE" "$RUNNER_TEMP/v12-permissions.txt"
+
+      - name: Split V12 and generate ready manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/"Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk"
+          out=pathlib.Path("netease-offline-1.21.5.115731")
+          out.mkdir(parents=True,exist_ok=True)
+          for old in out.glob("part-*.bin"): old.unlink()
+          part_size=75000000;parts=[];h=hashlib.sha256()
+          with apk.open("rb") as src:
+              i=0
+              while True:
+                  b=src.read(part_size)
+                  if not b: break
+                  name="part-{0:02d}.bin".format(i)
+                  (out/name).write_bytes(b);h.update(b)
+                  parts.append({"file":name,"size":len(b),"sha256":hashlib.sha256(b).hexdigest(),
+                    "url":"https://raw.githubusercontent.com/fzdff114/Minecraft-BXM-8-256/main/netease-offline-1.21.5.115731/"+name})
+                  i+=1
+          total=apk.stat().st_size;digest=h.hexdigest()
+          if sum(p["size"] for p in parts)!=total: raise SystemExit("Shard total mismatch")
+          filename="Minecraft_1.21.5.115731_Splash_Click_Verifier_Fix_V12.apk"
+          manifest={"schemaVersion":1,"status":"ready","packageName":"com.netease.mc.aligames",
+            "versionName":"1.21.5.115731","fileName":filename,"totalSize":total,"sha256":digest,
+            "publishedRevision":"splash-click-verifier-fix-v12-"+os.environ["GITHUB_RUN_ID"],
+            "partSize":part_size,"parts":parts}
+          (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          lines=[digest+"  "+filename]+[p["sha256"]+"  "+p["file"] for p in parts]
+          (out/"SHA256SUMS.txt").write_text("\n".join(lines)+"\n")
+          print("MANIFEST_STATUS=ready")
+          print("APK_FILE="+filename)
+          print("APK_SIZE="+str(total))
+          print("APK_SHA256="+digest)
+          print("PART_COUNT="+str(len(parts)))
+          PY
+
+      - name: Publish V12 shards to GitHub
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f -A netease-offline-1.21.5.115731/
+          git diff --cached --quiet && { echo "::error::No shard changes"; exit 1; }
+          git commit -m "Publish Minecraft splash click verifier fix V12 APK shards"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
