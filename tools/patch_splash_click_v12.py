@@ -157,3 +157,5 @@ def rebuild(src,dst):
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--input",required=True);p.add_argument("--output",required=True);a=p.parse_args()
     rebuild(pathlib.Path(a.input),pathlib.Path(a.output))
+
+# Trigger build after the V12 workflow definition has been added.
