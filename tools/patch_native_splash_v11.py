@@ -198,3 +198,5 @@ def rebuild(src: pathlib.Path,dst: pathlib.Path) -> None:
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--input",required=True);p.add_argument("--output",required=True);a=p.parse_args()
     rebuild(pathlib.Path(a.input),pathlib.Path(a.output))
+
+# V11 CI trigger commit: keep this file scoped to the splash click and native rollback patch.
